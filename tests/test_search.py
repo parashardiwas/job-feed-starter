@@ -1,8 +1,9 @@
 import asyncio
 import json
 
-from app import app
-from jobfeed.feed import fresher_feed, load, search
+import pytest
+
+from jobfeed.feed import dedupe, fresher_feed, load, min_years, search
 
 
 SAMPLE_JOBS = [
@@ -54,7 +55,7 @@ SAMPLE_JOBS = [
 ]
 
 
-def _asgi_get(path, query_string=""):
+def _asgi_get(app, path, query_string=""):
     async def run():
         messages = []
 
@@ -100,8 +101,17 @@ def test_search_filters_by_city_alias_and_role_case_insensitively():
     assert [j["id"] for j in all_exp] == ["3", "4"]
 
 
-def test_search_treats_blank_filters_as_unset():
+def test_search_edge_cases():
+    assert search([]) == []
+    assert search(SAMPLE_JOBS, city="Chennai") == []
     assert search(SAMPLE_JOBS, city="  ", role_contains="") == search(SAMPLE_JOBS)
+    assert [j["id"] for j in search(iter(SAMPLE_JOBS), city="Pune")] == ["5", "1"]
+    assert min_years(0) == 0
+    assert min_years(None) is None
+    assert len(dedupe([
+        {"company": "Acme", "title": "Analyst", "city": "Bangalore"},
+        {"company": "Acme", "title": "Analyst", "city": "Bengaluru"},
+    ])) == 1
 
 
 def test_fresher_feed_and_search_agree_on_dataset():
@@ -114,13 +124,16 @@ def test_fresher_feed_and_search_agree_on_dataset():
 
 
 def test_http_jobs_endpoint():
-    status, data = _asgi_get("/jobs", "city=Pune&q=analyst")
+    pytest.importorskip("fastapi")
+    from app import app
+
+    status, data = _asgi_get(app, "/jobs", "city=Pune&q=analyst")
     assert status == 200
     assert len(data) >= 1
     assert all(j["city"] == "Pune" and "analyst" in j["title"].lower() for j in data)
     dates = [j["posted_on"] for j in data]
     assert dates == sorted(dates, reverse=True)
 
-    status_health, health = _asgi_get("/health")
+    status_health, health = _asgi_get(app, "/health")
     assert status_health == 200
     assert health == {"status": "ok"}

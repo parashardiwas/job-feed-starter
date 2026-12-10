@@ -4,19 +4,21 @@ import json, re
 CITY_ALIASES = {"bangalore": "Bengaluru", "gurgaon": "Gurugram", "delhi": "New Delhi", "navi mumbai": "Mumbai"}
 
 def load(path="data/jobs.json"):
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         return json.load(f)
 
 def _norm_text(value):
-    return " ".join((value or "").split()).lower()
+    return " ".join(str(value or "").split()).lower()
 
 def normalize_city(city):
-    c = " ".join((city or "").split())
+    c = " ".join(str(city or "").split())
     return CITY_ALIASES.get(c.lower(), c.title())
 
 def min_years(experience):
     """Smallest number of years a post accepts. 'Fresher'/'Internship' = 0."""
-    e = (experience or "").lower()
+    if experience is None:
+        return None
+    e = str(experience).lower()
     if "fresher" in e or "intern" in e:
         return 0
     nums = re.findall(r"\d+", e)
@@ -58,5 +60,5 @@ def search(jobs, city=None, role_contains=None, fresher_only=True):
         if (not target_city or j["city"] == target_city)
         and (not query or query in _norm_text(j.get("title")))
     ]
-    results.sort(key=lambda j: j.get("posted_on") or "", reverse=True)
+    results.sort(key=lambda j: str(j.get("posted_on") or ""), reverse=True)
     return results

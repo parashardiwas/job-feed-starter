@@ -1,4 +1,5 @@
 """FastAPI server exposing the fresher job feed search endpoint."""
+import os
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -25,3 +26,9 @@ def health():
 def get_jobs(city: str | None = None, q: str | None = None, fresher_only: bool = True):
     """Return deduplicated jobs filtered by city and role substring, sorted newest first."""
     return search(JOBS, city=city, role_contains=q, fresher_only=fresher_only)
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", 8000)))
